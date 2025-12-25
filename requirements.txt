@@ -1,0 +1,14 @@
+# PDF Multi-Page Color Eraser - Python Dependencies
+# Developed with CURSOR AI assistance
+
+# Web framework for the user interface
+gradio>=4.0.0
+
+# Image processing and computer vision
+opencv-python>=4.8.0
+numpy>=1.24.0
+Pillow>=10.0.0
+
+# PDF processing
+pdf2image>=1.16.0
+
