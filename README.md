@@ -4,6 +4,8 @@ A web-based application for removing specific colors from PDF documents and imag
 
 **Developed with [CURSOR](https://cursor.sh/) - AI-powered code editor**
 
+![PDF Multi-Page Color Eraser Web Interface](img/PDF_Multi_Page_Color_Eraser.jpg)
+
 ## Features
 
 - 🎨 **Interactive Color Picker**: Click on any color in your document to select it for removal
@@ -136,19 +138,26 @@ After=network.target
 [Service]
 Type=simple
 User=your-username
+Group=your-username
 WorkingDirectory=/home/your-username/pdf_cleaner
-Environment="PATH=/home/your-username/pdf_cleaner/venv_pdf_cleaner/bin"
+Environment="PATH=/home/your-username/pdf_cleaner/venv_pdf_cleaner/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="HOME=/home/your-username"
+Environment="TMPDIR=/tmp"
 ExecStart=/home/your-username/pdf_cleaner/venv_pdf_cleaner/bin/python gradio_calibration_app.py
 Restart=always
 RestartSec=10
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target
 ```
 
 **Important:** Replace the following placeholders:
-- `your-username`: Your Linux username
-- `/home/your-username/pdf_cleaner`: Path to your project directory
+- `your-username`: Your Linux username (e.g., `ingmar`)
+- `/home/your-username/pdf_cleaner`: Path to your project directory (e.g., `/home/ingmar/software/pdf-cleaner`)
+
+**Note:** Make sure the `User` and `Group` match your actual username. The service must run as your user account (not root) to have proper access to temp directories and file permissions.
 
 ### Step 3: Enable and Start the Service
 
@@ -250,6 +259,47 @@ The application listens on `0.0.0.0` by default, allowing access from any device
 - Check logs: `sudo journalctl -u pdf-cleaner.service -n 50`
 - Verify paths in service file are correct
 - Ensure Python executable path is correct in service file
+
+### PDF Processing Errors in Systemd Service
+
+- **Error: "PDFInfoNotInstalledError: Unable to get page count. Is poppler installed and in PATH?"**: 
+  The systemd service PATH doesn't include system directories. Update the service file to include the full system PATH:
+  
+  ```ini
+  Environment="PATH=/home/your-username/pdf_cleaner/venv_pdf_cleaner/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  ```
+  
+  Then reload and restart the service:
+  ```bash
+  sudo systemctl daemon-reload
+  sudo systemctl restart pdf-cleaner.service
+  ```
+
+- **PDF uploads but doesn't display in systemd service**: 
+  This is usually a permissions or environment issue. Make sure:
+  
+  1. The service runs as your user (not root):
+     ```ini
+     User=your-username
+     Group=your-username
+     ```
+  
+  2. Environment variables are set correctly:
+     ```ini
+     Environment="HOME=/home/your-username"
+     Environment="TMPDIR=/tmp"
+     ```
+  
+  3. Check service logs for errors:
+     ```bash
+     sudo journalctl -u pdf-cleaner.service -n 100 --no-pager
+     ```
+  
+  4. Verify the service user matches your manual execution user:
+     ```bash
+     whoami  # Check your username
+     sudo systemctl show pdf-cleaner.service | grep User
+     ```
 
 ## Project Structure
 

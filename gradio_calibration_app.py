@@ -172,25 +172,36 @@ def on_file_upload(uploaded_file):
     if not uploaded_file:
         return gr.update(maximum=1, value=1, visible=True), None, None, gr.update(value=1.0), gr.update(value=0.0), gr.update(value=0.0)
     
-    current_file_path = uploaded_file.name
+    # Handle different Gradio file object formats
+    file_path = uploaded_file.name if hasattr(uploaded_file, 'name') else str(uploaded_file)
+    
+    current_file_path = file_path
     cached_page_index = -1
     cached_original_rgb = None
     
     try:
-        if is_pdf_file(uploaded_file.name):
+        if is_pdf_file(file_path):
             current_file_type = 'pdf'
-            count = get_total_pages(uploaded_file.name)
+            count = get_total_pages(file_path)
+            print(f"PDF detected with {count} pages")
             # Load the first page immediately to show preview
             orig, clean = sync_ui(uploaded_file, 1, "#0000FF", 20, 1.0, 0.0, 0.0)
+            if orig is None:
+                print("Warning: sync_ui returned None for original image")
             return gr.update(maximum=count, value=1, visible=True), orig, clean, gr.update(value=1.0), gr.update(value=0.0), gr.update(value=0.0)
         else:
             # It's an image file
             current_file_type = 'image'
+            print(f"Image file detected: {file_path}")
             # Load the image immediately to show preview
             orig, clean = sync_ui(uploaded_file, 1, "#0000FF", 20, 1.0, 0.0, 0.0)
+            if orig is None:
+                print("Warning: sync_ui returned None for original image")
             return gr.update(maximum=1, value=1, visible=False), orig, clean, gr.update(value=1.0), gr.update(value=0.0), gr.update(value=0.0)
     except Exception as e:
+        import traceback
         print(f"Upload Error: {e}")
+        traceback.print_exc()
         return gr.update(maximum=1, value=1, visible=True), None, None, gr.update(value=1.0), gr.update(value=0.0), gr.update(value=0.0)
 
 def apply_zoom(img_rgb, zoom_level, center_x=0.5, center_y=0.5, pan_x=0.0, pan_y=0.0):
@@ -321,12 +332,16 @@ def sync_ui(uploaded_file, page_num, target_color, tolerance, zoom_level=1.0, pa
     pan_y = float(pan_y)
     current_zoom_level = zoom_level
     
+    # Handle different Gradio file object formats
+    file_path = uploaded_file.name if hasattr(uploaded_file, 'name') else str(uploaded_file)
+    
     # Only render from file if the user moved to a different page (for PDFs) or if cache is empty
     if cached_page_index != page_num or cached_bgr is None:
         try:
-            if is_pdf_file(uploaded_file.name):
+            if is_pdf_file(file_path):
                 # Handle PDF file - convert specific page to image
-                pages = convert_from_path(uploaded_file.name, first_page=page_num, last_page=page_num, dpi=120)
+                print(f"Loading PDF page {page_num} from {file_path}")
+                pages = convert_from_path(file_path, first_page=page_num, last_page=page_num, dpi=120)
                 if pages:
                     img_rgb = np.array(pages[0])
                     cached_bgr = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2BGR)
@@ -335,9 +350,14 @@ def sync_ui(uploaded_file, page_num, target_color, tolerance, zoom_level=1.0, pa
                     # Reset zoom center to center of image when loading new page
                     zoom_center_x = 0.5
                     zoom_center_y = 0.5
+                    print(f"Successfully loaded PDF page {page_num}")
+                else:
+                    print(f"Warning: No pages returned from PDF conversion")
+                    return None, None
             else:
                 # Handle image file - load directly
-                img = Image.open(uploaded_file.name)
+                print(f"Loading image from {file_path}")
+                img = Image.open(file_path)
                 img_rgb = np.array(img.convert('RGB'))
                 cached_bgr = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2BGR)
                 cached_original_rgb = img_rgb.copy()
@@ -345,8 +365,11 @@ def sync_ui(uploaded_file, page_num, target_color, tolerance, zoom_level=1.0, pa
                 # Reset zoom center to center of image when loading new file
                 zoom_center_x = 0.5
                 zoom_center_y = 0.5
+                print(f"Successfully loaded image")
         except Exception as e:
+            import traceback
             print(f"Sync Error: {e}")
+            traceback.print_exc()
             return None, None
 
     if cached_bgr is None: return None, None
